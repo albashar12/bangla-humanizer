@@ -1,0 +1,71 @@
+from bangla_humanizer import analyze, main
+
+
+def patterns(text):
+    return {f.pattern for f in analyze(text).findings}
+
+
+def test_stock_phrase_detected():
+    assert "stock-phrase" in patterns(
+        "বর্তমান যুগে প্রযুক্তি গুরুত্বপূর্ণ ভূমিকা পালন করে।")
+
+
+def test_chatbot_residue_detected():
+    assert "chatbot-residue" in patterns(
+        "অবশ্যই! এখানে একটি কবিতা দেওয়া হলো: বৃষ্টি পড়ে।")
+
+
+def test_register_mix_detected():
+    assert "register-mix" in patterns(
+        "সে কাজটা করিয়া ফেলেছে এবং এখন বাড়ি যাবে।")
+
+
+def test_pronoun_mix_detected():
+    assert "pronoun-mix" in patterns(
+        "আপনি যদি চাও, তাহলে তুমি এটা দেখতে পারো।")
+
+
+def test_over_formal_detected():
+    assert "over-formal" in patterns("বৃষ্টির হেতু অনুষ্ঠান বন্ধ।")
+
+
+def test_passive_detected():
+    assert "passive" in patterns("সিদ্ধান্তটি গৃহীত হয়েছে।")
+
+
+def test_natural_text_scores_low():
+    report = analyze("আজ বৃষ্টি হচ্ছে। আমি বাড়িতে বসে চা খাচ্ছি।")
+    assert report.score == 0
+    assert report.findings == []
+
+
+def test_score_capped_at_100():
+    text = " ".join(["বর্তমান যুগে নিঃসন্দেহে বলা যায় সর্বোপরি।"] * 20)
+    assert analyze(text).score <= 100
+
+
+def test_cli_json(capsys, tmp_path):
+    path = tmp_path / "draft.txt"
+    path.write_text("বর্তমান যুগে সবাই ফোন ব্যবহার করে।", encoding="utf-8")
+    assert main([str(path), "--json"]) == 0
+    out = capsys.readouterr().out
+    assert "stock-phrase" in out
+
+def test_hindi_stock_and_chatbot():
+    found = patterns("आज के आधुनिक युग में तकनीक महत्वपूर्ण भूमिका निभाती है। बिल्कुल! आशा है कि यह आपके काम आएगा।")
+    assert "stock-phrase" in found
+    assert "chatbot-residue" in found
+
+
+def test_hindi_pronoun_mix():
+    assert "pronoun-mix" in patterns("आप चाहो तो तुम इसे देख सकते हो।")
+
+
+def test_urdu_stock_and_chatbot():
+    found = patterns("موجودہ دور میں ٹیکنالوجی اہم کردار ادا کرتی ہے۔ بالکل! امید ہے کہ یہ آپ کے کام آئے گا۔")
+    assert "stock-phrase" in found
+    assert "chatbot-residue" in found
+
+
+def test_urdu_pronoun_mix():
+    assert "pronoun-mix" in patterns("آپ چاہو تو تم اسے دیکھ سکتے ہو۔")
