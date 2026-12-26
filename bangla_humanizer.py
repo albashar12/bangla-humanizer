@@ -1,4 +1,4 @@
-"""Detect AI-sounding Bangla, Hindi, and Urdu prose and explain what to fix.
+"""Detect AI-sounding Bangla, Roman Bangla, Hindi, and Urdu prose.
 
 bangla-humanizer is a dependency-free checker for Bangla writing.
 It does not rewrite text by itself; it finds the patterns that make
@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 __all__ = ["Finding", "Report", "analyze", "main"]
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 STOCK_PHRASES = [
     "বর্তমান যুগে", "আজকের এই আধুনিক বিশ্বে", "নিঃসন্দেহে বলা যায়",
@@ -89,6 +89,26 @@ URDU_OVER_FORMAL = {
 }
 URDU_PRONOUNS = {"آپ": "آپ", "آپ کا": "آپ", "تم": "تم", "تمہارا": "تم",
                  "تو": "تو", "تیرا": "تو"}
+
+# Roman Bangla (Banglish) patterns — how millions actually type Bangla.
+# Matched case-insensitively; common spelling variants are listed too,
+# because Banglish has no single standard spelling.
+ROMAN_STOCK = [
+    "bortoman juge", "ajker ei adhunik biswe", "nisshondehe bola jay",
+    "guruttopurno bhumika palon kore", "ullekhjoggo hare",
+    "ullakhjogyo hare", "porisheshe bola jay", "sorbopori",
+    "ullekhho je", "bola bahullo", "din din briddhi pacche",
+    "din din briddhi pachche", "oporiharjo hoye utheche", "jugantokari",
+    "boiprobik poriborton", "notun digonto", "oshamanno obodan",
+]
+ROMAN_CHATBOT = [
+    "obossoi!", "oboshshoi!", "obosshoi!", "nishchoi!", "ekhane ekti",
+    "dewa holo:", "asha kori eti apnar", "asha kori bhalo legeche",
+    "aro kichu jante chaile", "janate didha korben na",
+    "khushi holam sahajjo korte pere",
+]
+ROMAN_PRONOUNS = {"apni": "apni", "apnar": "apni", "tumi": "tumi",
+                  "tomar": "tumi", "tui": "tui", "tor": "tui"}
 
 
 @dataclass
@@ -183,6 +203,26 @@ def analyze(text: str) -> Report:
             "pronoun-mix", "/".join(sorted(urdu_pronouns)),
             "ایک ہی قاری کے لیے آپ/تم/تو میں سے ایک ہی رکھیں۔", 3))
 
+
+    lowered = text.lower()
+    for phrase in ROMAN_STOCK:
+        if phrase in lowered:
+            findings.append(Finding(
+                "stock-phrase", phrase,
+                "Mukhustho line bad diye nirdishto kothata bolun.", 3))
+    for phrase in ROMAN_CHATBOT:
+        if phrase in lowered:
+            findings.append(Finding(
+                "chatbot-residue", phrase,
+                "Chatbot-er morok bad din, shudhu lekhata rakhun.", 3))
+    roman_pronouns = {ROMAN_PRONOUNS[w]
+                      for w in re.findall(r"[a-z]+", lowered)
+                      if w in ROMAN_PRONOUNS}
+    if len(roman_pronouns) > 1:
+        findings.append(Finding(
+            "pronoun-mix", "/".join(sorted(roman_pronouns)),
+            "Eki pathoker jonno apni/tumi/tui ektai rakhun.", 3))
+
     for marker in PASSIVE_MARKERS:
         if marker in text:
             findings.append(Finding(
@@ -225,7 +265,8 @@ def analyze(text: str) -> Report:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="bangla-humanizer",
-        description="Check Bangla prose for AI-sounding patterns.")
+        description="Check Bangla, Roman Bangla, Hindi, and Urdu prose "
+                    "for AI-sounding patterns.")
     parser.add_argument("file", nargs="?", help="text file (default: stdin)")
     parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument("--version", action="version",

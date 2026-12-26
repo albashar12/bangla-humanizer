@@ -8,12 +8,12 @@ description: |
   over-formal words, passive voice, and list-heavy sentences.
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
-# Bangla Humanizer (Bangla · Hindi · Urdu)
+# Bangla Humanizer (Bangla · Roman Bangla · Hindi · Urdu)
 
-Rewrite Bangla, Hindi, or Urdu prose so it sounds like the person who wrote it, not
+Rewrite Bangla, Roman Bangla, Hindi, or Urdu prose so it sounds like the person who wrote it, not
 like a translation or a chatbot. Keep the meaning, facts, names,
 dates, and numbers exactly. Return only the finished rewrite unless
 the user asks to see the edits.
@@ -69,6 +69,23 @@ the user asks to see the edits.
 
 **After**
 > চাইলে এই অ্যাপ দিয়ে প্রতিদিনের কাজগুলো গুছিয়ে রাখতে পারো।
+
+## Roman Bangla (Banglish)
+
+Same rules, Latin script — how millions actually type Bangla on
+phones. Cut stock lines (bortoman juge, guruttopurno bhumika palon
+kore, nisshondehe bola jay, sorbopori), cut the chatbot wrapper
+(obossoi!, ekhane ekti ... dewa holo:, asha kori eti apnar kaje
+lagbe), and keep one pronoun for the reader (apni / tumi / tui).
+Keep the writer's own spelling style; do not "correct" their
+Banglish into a different spelling system.
+
+**Before**
+> Bortoman juge projukti guruttopurno bhumika palon kore. Obossoi!
+> Asha kori eti apnar kaje lagbe.
+
+**After**
+> Ekhon pray sob kaj-i phone-e hoye jay.
 
 ## Hindi (हिन्दी)
 

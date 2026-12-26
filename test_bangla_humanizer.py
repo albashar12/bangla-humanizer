@@ -69,3 +69,33 @@ def test_urdu_stock_and_chatbot():
 
 def test_urdu_pronoun_mix():
     assert "pronoun-mix" in patterns("آپ چاہو تو تم اسے دیکھ سکتے ہو۔")
+
+def test_roman_bangla_stock_and_chatbot():
+    found = patterns("Bortoman juge projukti guruttopurno bhumika palon kore. Obossoi! Asha kori eti apnar kaje lagbe.")
+    assert "stock-phrase" in found
+    assert "chatbot-residue" in found
+
+
+def test_roman_bangla_pronoun_mix():
+    assert "pronoun-mix" in patterns("Apni jodi chao, tahole tumi eta dekhte paro.")
+
+
+def test_natural_banglish_scores_low():
+    report = analyze("aj brishti hochche, ami basay boshe cha khachchi.")
+    assert report.score == 0
+
+
+def test_roman_bangla_spelling_variants():
+    # Banglish has no standard spelling; common variants must match too.
+    found = patterns(
+        "Din din briddhi pachche, ullakhjogyo hare. Obosshoi! "
+        "Khushi holam sahajjo korte pere.")
+    assert "stock-phrase" in found
+    assert "chatbot-residue" in found
+
+
+def test_roman_bangla_more_stock_phrases():
+    found = patterns(
+        "Sorbopori, eta ekta jugantokari boiprobik poriborton, "
+        "ja notun digonto khule diyeche.")
+    assert "stock-phrase" in found

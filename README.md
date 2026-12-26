@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](pyproject.toml)
 
-**Make AI-written Bangla, Hindi, and Urdu sound like a person wrote it.**
+**Make AI-written Bangla, Roman Bangla, Hindi, and Urdu sound like a person wrote it.**
 
 English has humanizer tools. Bangla, Hindi, and Urdu — spoken by
 well over a billion people together — did not. AI-written Bangla fails in its own ways: it reads like a
@@ -19,8 +19,9 @@ and leans on stock lines like "বর্তমান যুগে… গুর�
 | Bangla | বর্তমান যুগে প্রযুক্তি আমাদের জীবনে গুরুত্বপূর্ণ ভূমিকা পালন করে। | এখন প্রায় সব কাজই ফোনে হয়ে যায়। |
 | Hindi | आज के आधुनिक युग में तकनीक हमारे जीवन में महत्वपूर्ण भूमिका निभाती है। | अब लगभग हर काम फ़ोन से हो जाता है। |
 | Urdu | موجودہ دور میں ٹیکنالوجی ہماری زندگی میں اہم کردار ادا کرتی ہے۔ | اب تقریباً ہر کام فون سے ہو جاتا ہے۔ |
+| Roman Bangla | Bortoman juge projukti guruttopurno bhumika palon kore. Obossoi! Asha kori eti apnar kaje lagbe. | Ekhon pray sob kaj-i phone-e hoye jay. |
 
-One skill, three languages, no dependencies. Paste [SKILL.md](SKILL.md)
+One skill, four ways of writing, no dependencies. Paste [SKILL.md](SKILL.md)
 into your AI chat or agent, give it a draft, and get back writing
 that sounds like a person. Or run the checker first to see exactly
 what sounds machine-written and why.
@@ -84,6 +85,9 @@ chatbot wrapper, and protects quotes, numbers, and conclusions.
 
 - **Bangla** — stock phrases, সাধু/চলিত and আপনি/তুমি register,
   chatbot residue, over-formal words, passive voice
+- **Roman Bangla (Banglish)** — the Latin-script Bangla millions
+  type every day: stock phrases, chatbot residue, and
+  apni/tumi/tui register, with common spelling variants
 - **Hindi** — stock phrases (आज के आधुनिक युग में…), आप/तुम/तू
   register, chatbot residue, over-Sanskritized words
 - **Urdu** — stock phrases (موجودہ دور میں…), آپ/تم/تو register,
