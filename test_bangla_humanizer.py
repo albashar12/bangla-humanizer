@@ -99,3 +99,42 @@ def test_roman_bangla_more_stock_phrases():
         "Sorbopori, eta ekta jugantokari boiprobik poriborton, "
         "ja notun digonto khule diyeche.")
     assert "stock-phrase" in found
+
+
+def test_phrase_with_double_space_or_newline_detected():
+    # Copied drafts often carry double spaces / line breaks mid-phrase.
+    assert "stock-phrase" in patterns("বর্তমান  যুগে প্রযুক্তি।")
+    assert "stock-phrase" in patterns("বর্তমান\nযুগে প্রযুক্তি।")
+    assert "stock-phrase" in patterns("Bortoman  juge projukti.")
+
+
+def test_register_mix_cholito_before_comma():
+    assert "register-mix" in patterns("সে করিয়া ফেলল। সে করে, তারপর গেল।")
+
+
+def test_urdu_pronoun_not_matched_inside_words():
+    # تمام ("all") contains تم but is not the pronoun "you".
+    report = analyze("تمام لوگ آپ کے ساتھ ہیں۔")
+    assert "pronoun-mix" not in {f.pattern for f in report.findings}
+
+
+def test_repeated_phrase_counts_and_scores_more():
+    once = analyze("বর্তমান যুগে।")
+    five = analyze("বর্তমান যুগে। " * 5)
+    finding = next(f for f in five.findings if f.match == "বর্তমান যুগে")
+    assert finding.count == 5
+    assert five.score > once.score
+
+
+def test_analyze_rejects_non_string():
+    import pytest
+
+    with pytest.raises(TypeError):
+        analyze(None)  # type: ignore[arg-type]
+
+
+def test_cli_fail_above(tmp_path):
+    path = tmp_path / "draft.txt"
+    path.write_text("বর্তমান যুগে সবাই ফোন ব্যবহার করে।", encoding="utf-8")
+    assert main([str(path), "--fail-above", "10"]) == 1
+    assert main([str(path), "--fail-above", "90"]) == 0

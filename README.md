@@ -48,6 +48,10 @@ Score: 48/100 — বেশ AI-এর মতো
 - [stock-phrase] গুরুত্বপূর্ণ ভূমিকা পালন করে: মুখস্থ লাইন বাদ দিয়ে নির্দিষ্ট কথাটা বলুন।
 ```
 
+For scripts and CI, `--fail-above SCORE` exits 1 when the score is
+at least SCORE, and `--json` prints the findings (including how
+many times each pattern occurs) as JSON.
+
 Or from Python:
 
 ```python

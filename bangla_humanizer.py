@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 __all__ = ["Finding", "Report", "analyze", "main"]
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 STOCK_PHRASES = [
     "বর্তমান যুগে", "আজকের এই আধুনিক বিশ্বে", "নিঃসন্দেহে বলা যায়",
@@ -117,6 +117,7 @@ class Finding:
     match: str
     advice: str
     weight: int = 1
+    count: int = 1  # how many times the pattern occurs in the text
 
 
 @dataclass
@@ -130,6 +131,24 @@ class Report:
                 "findings": [asdict(f) for f in self.findings]}
 
 
+def _normalized(text: str) -> str:
+    """Collapse whitespace and drop zero-width joiners for matching.
+
+    Drafts copied from chats and PDFs often carry double spaces,
+    line breaks inside a phrase, or ZWNJ/ZWJ characters; the stock
+    phrases are still there and should still be caught.
+    """
+    text = text.replace("\u200c", "").replace("\u200d", "")
+    return re.sub(r"\s+", " ", text)
+
+
+def _phrase_findings(findings, phrases, text, pattern, advice, weight):
+    for phrase in phrases:
+        count = text.count(phrase)
+        if count:
+            findings.append(Finding(pattern, phrase, advice, weight, count))
+
+
 def _sentences(text: str) -> list[str]:
     return [s.strip() for s in re.split(r"[।.!?\n]+", text) if s.strip()]
 
@@ -140,29 +159,24 @@ def analyze(text: str) -> Report:
     A higher score means the text sounds more AI-written. The score
     is a guide for editing, not a proof of authorship.
     """
+    if not isinstance(text, str):
+        raise TypeError("analyze() expects a string")
     findings: list[Finding] = []
-    text = str(text)
+    text = _normalized(text)
 
-    for phrase in STOCK_PHRASES:
-        if phrase in text:
-            findings.append(Finding(
-                "stock-phrase", phrase,
-                "মুখস্থ লাইন বাদ দিয়ে নির্দিষ্ট কথাটা বলুন।", 3))
-
-    for phrase in CHATBOT_RESIDUE:
-        if phrase in text:
-            findings.append(Finding(
-                "chatbot-residue", phrase,
-                "Chatbot-এর মোড়ক বাদ দিন, শুধু লেখাটা রাখুন।", 3))
-
+    _phrase_findings(findings, STOCK_PHRASES, text, "stock-phrase",
+                     "মুখস্থ লাইন বাদ দিয়ে নির্দিষ্ট কথাটা বলুন।", 3)
+    _phrase_findings(findings, CHATBOT_RESIDUE, text, "chatbot-residue",
+                     "Chatbot-এর মোড়ক বাদ দিন, শুধু লেখাটা রাখুন।", 3)
     for formal, plain in OVER_FORMAL.items():
-        if formal in text:
-            findings.append(Finding(
-                "over-formal", formal,
-                f"সহজ শব্দ ব্যবহার করুন: ‘{plain}’।", 1))
+        _phrase_findings(findings, [formal], text, "over-formal",
+                         f"সহজ শব্দ ব্যবহার করুন: ‘{plain}’।", 1)
 
     sadhu = [w for w in SADHU_FORMS if w in text]
-    cholito = [w for w in CHOLITO_FORMS if re.search(rf"(^|\s){w}(\s|।|$)", text)]
+    # Token match, so a চলিত verb before a comma or quote still counts
+    # ("সে করে, তারপর..."), which a whitespace-boundary regex missed.
+    bangla_tokens = set(re.findall(r"[\u0980-\u09FF]+", text))
+    cholito = [w for w in CHOLITO_FORMS if w in bangla_tokens]
     if sadhu and cholito:
         findings.append(Finding(
             "register-mix", ", ".join(sadhu[:3]),
@@ -176,28 +190,26 @@ def analyze(text: str) -> Report:
             "একই পাঠকের জন্য আপনি/তুমি/তুই একটাই রাখুন।", 3))
 
 
-    for phrase in HINDI_STOCK + URDU_STOCK:
-        if phrase in text:
-            findings.append(Finding(
-                "stock-phrase", phrase,
-                "घिसा-पिटा वाक्य हटाकर असली बात कहें / گھسا پٹا جملہ ہٹا کر اصل بات کہیں۔", 3))
-    for phrase in HINDI_CHATBOT + URDU_CHATBOT:
-        if phrase in text:
-            findings.append(Finding(
-                "chatbot-residue", phrase,
-                "चैटबॉट की परत हटाएँ, सिर्फ़ लेख रखें / چیٹ بوٹ کی تہہ ہٹائیں، صرف تحریر رکھیں۔", 3))
+    _phrase_findings(
+        findings, HINDI_STOCK + URDU_STOCK, text, "stock-phrase",
+        "घिसा-पिटा वाक्य हटाकर असली बात कहें / گھسا پٹا جملہ ہٹا کر اصل بات کہیں۔", 3)
+    _phrase_findings(
+        findings, HINDI_CHATBOT + URDU_CHATBOT, text, "chatbot-residue",
+        "चैटबॉट की परत हटाएँ, सिर्फ़ लेख रखें / چیٹ بوٹ کی تہہ ہٹائیں، صرف تحریر رکھیں۔", 3)
     for formal, plain in {**HINDI_OVER_FORMAL, **URDU_OVER_FORMAL}.items():
-        if formal in text:
-            findings.append(Finding(
-                "over-formal", formal,
-                f"आसान शब्द रखें / آسان لفظ رکھیں: ‘{plain}’।", 1))
+        _phrase_findings(findings, [formal], text, "over-formal",
+                         f"आसान शब्द रखें / آسان لفظ رکھیں: ‘{plain}’।", 1)
     hindi_pronouns = {HINDI_PRONOUNS[w] for w in re.findall(r"[\u0900-\u097F]+", text)
                       if w in HINDI_PRONOUNS}
     if len(hindi_pronouns) > 1:
         findings.append(Finding(
             "pronoun-mix", "/".join(sorted(hindi_pronouns)),
             "एक ही पाठक के लिए आप/तुम/तू में से एक ही रखें।", 3))
-    urdu_pronouns = {URDU_PRONOUNS[w] for w in URDU_PRONOUNS if w in text}
+    # Token match: substring matching flagged تم inside تمام ("all")
+    # and تو inside توجه ("attention") as pronouns.
+    urdu_tokens = set(re.findall(r"[^\s،۔؟!,:;\"']+", text))
+    urdu_pronouns = {URDU_PRONOUNS[w] for w in URDU_PRONOUNS
+                     if " " not in w and w in urdu_tokens}
     if len(urdu_pronouns) > 1:
         findings.append(Finding(
             "pronoun-mix", "/".join(sorted(urdu_pronouns)),
@@ -205,16 +217,10 @@ def analyze(text: str) -> Report:
 
 
     lowered = text.lower()
-    for phrase in ROMAN_STOCK:
-        if phrase in lowered:
-            findings.append(Finding(
-                "stock-phrase", phrase,
-                "Mukhustho line bad diye nirdishto kothata bolun.", 3))
-    for phrase in ROMAN_CHATBOT:
-        if phrase in lowered:
-            findings.append(Finding(
-                "chatbot-residue", phrase,
-                "Chatbot-er morok bad din, shudhu lekhata rakhun.", 3))
+    _phrase_findings(findings, ROMAN_STOCK, lowered, "stock-phrase",
+                     "Mukhustho line bad diye nirdishto kothata bolun.", 3)
+    _phrase_findings(findings, ROMAN_CHATBOT, lowered, "chatbot-residue",
+                     "Chatbot-er morok bad din, shudhu lekhata rakhun.", 3)
     roman_pronouns = {ROMAN_PRONOUNS[w]
                       for w in re.findall(r"[a-z]+", lowered)
                       if w in ROMAN_PRONOUNS}
@@ -223,11 +229,8 @@ def analyze(text: str) -> Report:
             "pronoun-mix", "/".join(sorted(roman_pronouns)),
             "Eki pathoker jonno apni/tumi/tui ektai rakhun.", 3))
 
-    for marker in PASSIVE_MARKERS:
-        if marker in text:
-            findings.append(Finding(
-                "passive", marker,
-                "কে করেছে সেটা বলুন; কর্মবাচ্য কমান।", 1))
+    _phrase_findings(findings, PASSIVE_MARKERS, text, "passive",
+                     "কে করেছে সেটা বলুন; কর্মবাচ্য কমান।", 1)
 
     sentences = _sentences(text)
     for sentence in sentences:
@@ -249,7 +252,9 @@ def analyze(text: str) -> Report:
                 "repeated-opening", word,
                 "প্রতিটা বাক্য একই শব্দ দিয়ে শুরু করবেন না।", 1))
 
-    raw = sum(f.weight for f in findings)
+    # A phrase repeated five times is a stronger tell than one used
+    # once, but cap the repeat bonus so one line cannot max the score.
+    raw = sum(f.weight * min(f.count, 3) for f in findings)
     score = min(100, raw * 8)
     if score == 0:
         verdict = "স্বাভাবিক শোনাচ্ছে"
@@ -269,6 +274,10 @@ def main(argv: list[str] | None = None) -> int:
                     "for AI-sounding patterns.")
     parser.add_argument("file", nargs="?", help="text file (default: stdin)")
     parser.add_argument("--json", action="store_true", help="JSON output")
+    parser.add_argument(
+        "--fail-above", type=int, metavar="SCORE",
+        help="exit 1 when the score is at least SCORE (0-100), "
+             "for use in scripts and CI")
     parser.add_argument("--version", action="version",
                         version=f"bangla-humanizer {__version__}")
     args = parser.parse_args(argv)
@@ -276,9 +285,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         text = (Path(args.file).read_text(encoding="utf-8")
                 if args.file else sys.stdin.read())
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if args.fail_above is not None and not 0 <= args.fail_above <= 100:
+        parser.error("--fail-above must be between 0 and 100")
 
     report = analyze(text)
     if args.json:
@@ -289,6 +300,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"- [{finding.pattern}] {finding.match}: {finding.advice}")
         if not report.findings:
             print("কোনো সমস্যা পাওয়া যায়নি।")
+    if args.fail_above is not None and report.score >= args.fail_above:
+        return 1
     return 0
 
 
